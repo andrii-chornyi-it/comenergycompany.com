@@ -1,0 +1,43 @@
+name: Build landing page
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 deploy/build.py
+      - run: node --check dist/script-min.js
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: deploy-comenergy
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          set -eu
+          python3 deploy/build.py
+          git add -f dist
+          tree=$(git write-tree --prefix=dist/)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then exit 0; fi
+          parent=$(git ls-remote origin refs/heads/site-live | cut -f1)
+          if [ -n "$parent" ]; then
+            git fetch --depth=1 origin "$parent"
+            revision=$(git commit-tree "$tree" -p "$parent" -m "Publish $GITHUB_SHA")
+          else
+            revision=$(git commit-tree "$tree" -m "Publish $GITHUB_SHA")
+          fi
+          git push origin "$revision:refs/heads/site-live"

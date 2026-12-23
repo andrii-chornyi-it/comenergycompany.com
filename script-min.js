@@ -9,6 +9,7 @@ window.onload = function () {
     )
     menuLinks.forEach((menuLink) => {
         menuLink.addEventListener('click', () => {
+            if (!document.querySelector('.header-menu').classList.contains('active')) return
             document.querySelector('.header-menu').classList.toggle('active')
             document.querySelector('.header-icon').classList.toggle('active')
             document.querySelector('body').classList.toggle('lock')
